@@ -7,6 +7,96 @@ import { OAuthTestFlow } from './OAuthFlow';
 describe('OAuth', () => {
   const password = OAuthTestFlow.PASSWORD;
 
+  it('authorizes an existing Agent-specific Relay resource without revoking the office grant', async () => {
+    const flow = new OAuthTestFlow();
+    const email = TestClient.uniqueName('resource') + '@example.com';
+    const slug = TestClient.uniqueName('office');
+    const office = await flow.authorizeAccount('signup', email, password, slug);
+    const client = new TestClient();
+
+    const ava = await client.call('POST', '/v2/account/agents', {
+      token: office.accessToken, body: { agentName: 'ava', sessionName: 'main' },
+    });
+    const gateway = await client.call('POST', '/v2/account/agents', {
+      token: office.accessToken, body: { agentName: 'gateway', sessionName: 'main' },
+    });
+    expect(ava.status).toBe(201);
+    expect(gateway.status).toBe(201);
+
+    const target = ava.body.data.session;
+    const other = gateway.body.data.session;
+    const resource = 'https://mcp.agent-relay.company-notes.com/mcp/' + target.canonical;
+
+    // Reuse the exact native OAuth client, not merely the same human Account.
+    const page = await flow.openLoginPage(resource);
+    expect(page.response.status).toBe(200);
+    expect(page.html).toContain(target.canonical);
+
+    const scoped = await flow.exchangeCode(await flow.submitLogin({ intent: 'signin', email, password }, page.oauthRequest));
+    const status = async (token: string) => client.call('GET', '/v2/account/status?include_grant=1', { token });
+    const independent = await status(scoped.accessToken);
+    expect(independent.status).toBe(200);
+    expect(independent.body.data.relayResource).toEqual({ resource, sessionID: target.id });
+
+    expect((await status(office.accessToken)).status).toBe(200);
+    expect((await status(office.accessToken)).body.data.relayResource).toBeUndefined();
+
+    const denied = await client.call('PUT', '/v2/account/sessions/' + other.id + '/owner-runtime-lease', {
+      token: scoped.accessToken, body: { runtimeLabel: 'incorrect target' },
+    });
+    expect(denied.status).toBe(403);
+
+    const claimed = await client.call('PUT', '/v2/account/sessions/' + target.id + '/owner-runtime-lease', {
+      token: scoped.accessToken, body: { runtimeLabel: 'independent MCP' },
+    });
+    expect(claimed.status).toBe(200);
+    expect(claimed.body.data.session.id).toBe(target.id);
+
+    const lease = await client.call('PATCH', '/v2/account/sessions/' + target.id + '/runtime-lease?include_identity=1', {
+      token: scoped.accessToken, body: { runtimeToken: claimed.body.data.runtimeToken },
+    });
+    expect(lease.status).toBe(200);
+    expect(lease.body.data.relayResource).toEqual({ resource, sessionID: target.id });
+
+    const forbidden = await client.call('POST', '/v2/account/agents', {
+      token: scoped.accessToken, body: { agentName: 'unexpected' },
+    });
+    expect(forbidden.status).toBe(403);
+
+    const renewed = await flow.refresh(scoped.refreshToken!);
+    expect((await status(renewed.accessToken)).body.data.relayResource).toEqual({ resource, sessionID: target.id });
+    expect((await status(office.accessToken)).status).toBe(200);
+
+    const rootPage = await flow.openLoginPage();
+    const root = await flow.exchangeCode(await flow.submitLogin({ intent: 'signin', email, password }, rootPage.oauthRequest));
+    expect((await status(root.accessToken)).status).toBe(200);
+    expect((await status(renewed.accessToken)).status).toBe(200);
+
+    const otherResource = 'https://mcp.agent-relay.company-notes.com/mcp/' + other.canonical;
+
+    const mixed = await flow.openLoginPage([resource, otherResource]);
+    expect(mixed.response.status).toBe(400);
+
+    const anotherPage = await flow.openLoginPage(otherResource);
+    const another = await flow.exchangeCode(await flow.submitLogin({ intent: 'signin', email, password }, anotherPage.oauthRequest));
+    expect((await status(another.accessToken)).body.data.relayResource).toEqual({ resource: otherResource, sessionID: other.id });
+    expect((await status(root.accessToken)).status).toBe(200);
+    expect((await status(renewed.accessToken)).status).toBe(200);
+
+    const replacementPage = await flow.openLoginPage(resource);
+    const replacement = await flow.exchangeCode(await flow.submitLogin({ intent: 'signin', email, password }, replacementPage.oauthRequest));
+    expect((await status(renewed.accessToken)).status).toBe(401);
+    expect((await status(replacement.accessToken)).body.data.relayResource).toEqual({ resource, sessionID: target.id });
+    expect((await status(root.accessToken)).status).toBe(200);
+    expect((await status(another.accessToken)).status).toBe(200);
+
+    const foreign = await OAuthTestFlow.signUpAndGetToken();
+    const wrongOrganization = 'https://mcp.agent-relay.company-notes.com/mcp/' + foreign.organizationSlug + '/ava/main';
+    const foreignPage = await flow.openLoginPage(wrongOrganization);
+    const refused = await flow.submitLogin({ intent: 'signin', email, password }, foreignPage.oauthRequest);
+    expect(refused.status).toBe(403);
+  });
+
   it('advertises authorization server metadata', async () => {
     const response = await exports.default.fetch(
       new Request(`${TestClient.ORIGIN}/.well-known/oauth-authorization-server`),

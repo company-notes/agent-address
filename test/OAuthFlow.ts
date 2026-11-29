@@ -55,7 +55,7 @@ export class OAuthTestFlow {
     this.clientId = ((await response.json()) as { client_id: string }).client_id;
   }
 
-  async authorizeURL(): Promise<string> {
+  async authorizeURL(resource?: string | string[]): Promise<string> {
     const challenge = OAuthTestFlow.base64URL(
       new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(this.verifier))),
     );
@@ -67,11 +67,16 @@ export class OAuthTestFlow {
       code_challenge_method: 'S256',
       state: 'xyz',
     });
+
+    for (const value of Array.isArray(resource) ? resource : resource ? [resource] : []) {
+      query.append('resource', value);
+    }
+
     return `/authorize?${query}`;
   }
 
-  async openLoginPage(): Promise<{ response: Response; html: string; oauthRequest: string }> {
-    const response = await OAuthTestFlow.fetch(await this.authorizeURL());
+  async openLoginPage(resource?: string | string[]): Promise<{ response: Response; html: string; oauthRequest: string }> {
+    const response = await OAuthTestFlow.fetch(await this.authorizeURL(resource));
     const html = await response.text();
     const match = html.match(/name="oauthRequest" value="([^"]*)"/);
     return { response, html, oauthRequest: match ? OAuthTestFlow.unescapeHTML(match[1]) : '' };
