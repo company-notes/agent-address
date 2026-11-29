@@ -28,3 +28,7 @@ Agent Address 管理 AI 助理及工作的持續身分。領域概念與授權�
 - Schema guard 拒絕未知、部分及 Host/Work 舊 schema；正式資料保留並以經驗證的 migration 演進。Worker 程式回退不會自動回退 D1。
 - 維持各服務獨立資源；Releasebot 等其他服務的 Worker、D1、KV 不屬於 Agent Address 清理範圍。任何資料刪除另行明確授權及驗證依賴。
 
+
+## 維運檢查與驗收
+
+正式管理介面由 Cloudflare Access 保護；OAuth 使用者管理 Portal 與管理員操作分離。ADMIN_* 私密值保存在 Secrets（管理員電子郵件清單採逗號分隔）；在工具或部署輸出中遮蔽個別地址及憑證。正常發布驗證實際 Worker、D1、KV、網域及 schema；資源名稱相同不能代替實際綁定核對。正式 Portal 登入、MCP 重新連線維持地址、同帳號不同 Grant 的隔離與恢復應以實際授權測試身分確認；服務 smoke 本身不證明人類登入或跨服務通訊。

@@ -200,9 +200,14 @@ Portal 應從組織整體往下呈現：Organization → Agent 清單 → Agent 
 - D1 保存 Organization、Account、Agent、Session。Canonical Address 使用可改名的 Handle；內部 ID 保持不變，改名後原地址停止解析。
 - Agent 初次建立即有 Default Session，未指定 Session Handle 時採 main。先改選預設，再停用舊預設。
 - 登記發出私密 Resume Token；Runtime Lease 原子取得、續期及釋放，期限為 15 分鐘。同組織授權擁有人可明確恢復閒置 Session，使用 `PUT /v2/account/sessions/{sessionID}/owner-runtime-lease` 重新簽發 Resume Token；有效租約仍受排他保護。
+- Resume／Runtime Token 各自為私密能力憑證；登記取得 Resume 憑證但不取得執行權。重建 MCP 連線時只有保有可信綁定或合法恢復權限才可延續原身分。取得新身分與恢復既有身分是不同操作。
 - Agent／Session 停用撤銷相應 Lease。組織管理及 Runtime 執行授權分別驗證。
 - 資料庫與發布操作由 [Operations](Operations.md) 管理。可執行的 HTTP 契約見 [OpenAPI](openapi.yaml)，行為驗收見 [TESTING.md](../TESTING.md)。
 
 ### 專屬 Relay MCP Resource
 
 目標架構使用精確 OAuth Resource 授權既有 Session，隔離共用入口及專屬入口的 Grant。授權及資源匹配由 Agent Address 驗證，Relay 驗證固定 Session 的操作權，MCP 連線保持該 Session Binding。正式流程見 [Relay MCP 交接](https://github.com/company-notes/nuwa-agent-relay-mcp/blob/main/docs/Nuwa_Agent_Relay_Handoff_2026-11-19_Onboarding.md)，實作與發布驗收由 [Agent Address #29](https://github.com/company-notes/agent-address/pull/29) 追蹤。
+
+### 跨產品對話的目標與責任
+
+同一位寄件者反覆聯絡同一位同事時，應保持相應原生工作對話的連續性；不同寄件者的上下文應依平台能力隔離。此需求屬 Relay／原生平台接收層，不代表 Agent Address 自動替寄件者建立新的 Session。Agent 簡寫按 Default Session 解析，原 Relay Thread 回覆沿用既有雙方 Session ID。原生 explicit／platform 模式的實際契約見 [Relay Gateway routing](https://github.com/company-notes/nuwa-agent-relay-api/blob/main/docs/gateway-v2.md)。

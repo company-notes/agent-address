@@ -13,3 +13,5 @@ Use [Operations](docs/Operations.md) for the production resource and migration c
 Production releases are built only from verified, merged `main`. If GitHub Actions is temporarily unavailable, run the same tests locally before the authorized merge, then deploy the verified `main` commit. Never deploy a Draft PR head.
 
 Documentation follows [the shared documentation standard](docs/Documentation.md). Shared test practice is defined in [Testing principles](docs/TestingPrinciples.md); this repository's scenarios and commands are in [TESTING.md](TESTING.md).
+
+Read the linked shared standards in full before editing. The documentation standard's Skill/prompt exception applies to behavior-bearing artifacts, including generated publications.
