@@ -35,6 +35,7 @@ export class IdentityController {
   ): Promise<Response> {
     const { account, organization } = await this.accounts.authenticatedAccount(accountID, authVersion);
     RelayResourceGrant.assertAccountRequest(relayResource, request);
+
     const services = new Services(this.env, { accountID, organization });
 
     const url = new URL(request.url);

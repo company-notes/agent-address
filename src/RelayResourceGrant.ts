@@ -86,6 +86,7 @@ export class RelayResourceGrant {
           ids.push(grant.id);
         }
       }
+
       cursor = page.cursor;
     } while (cursor);
 

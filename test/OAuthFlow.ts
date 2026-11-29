@@ -67,6 +67,7 @@ export class OAuthTestFlow {
       code_challenge_method: 'S256',
       state: 'xyz',
     });
+
     for (const value of Array.isArray(resource) ? resource : resource ? [resource] : []) {
       query.append('resource', value);
     }

@@ -92,6 +92,7 @@ export class AuthorizeController {
   async showForm(request: Request): Promise<Response> {
     const oauthRequest = await this.parseAuthRequest(request);
     RelayResourceGrant.address(oauthRequest.resource);
+
     const query = new URL(request.url).searchParams;
 
     const redirectURI = query.get('redirect_uri');
@@ -151,6 +152,7 @@ export class AuthorizeController {
     const relayResource = await RelayResourceGrant.authorize(oauthRequest, account.id, this.services.identities);
     const props: AccountProps = { accountId: account.id, authVersion: account.authVersion,
       ...(relayResource ? { relayResource } : {}) };
+
     const previous = await RelayResourceGrant.previous(this.env, account.id, oauthRequest, relayResource);
 
     const { redirectTo } = await this.env.OAUTH_PROVIDER.completeAuthorization({

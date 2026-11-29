@@ -13,6 +13,7 @@ describe('OAuth', () => {
     const slug = TestClient.uniqueName('office');
     const office = await flow.authorizeAccount('signup', email, password, slug);
     const client = new TestClient();
+
     const ava = await client.call('POST', '/v2/account/agents', {
       token: office.accessToken, body: { agentName: 'ava', sessionName: 'main' },
     });
@@ -30,6 +31,7 @@ describe('OAuth', () => {
     const page = await flow.openLoginPage(resource);
     expect(page.response.status).toBe(200);
     expect(page.html).toContain(target.canonical);
+
     const scoped = await flow.exchangeCode(await flow.submitLogin({ intent: 'signin', email, password }, page.oauthRequest));
     const status = async (token: string) => client.call('GET', '/v2/account/status?include_grant=1', { token });
     const independent = await status(scoped.accessToken);
@@ -71,6 +73,7 @@ describe('OAuth', () => {
     expect((await status(renewed.accessToken)).status).toBe(200);
 
     const otherResource = 'https://mcp.agent-relay.company-notes.com/mcp/' + other.canonical;
+
     const mixed = await flow.openLoginPage([resource, otherResource]);
     expect(mixed.response.status).toBe(400);
 
