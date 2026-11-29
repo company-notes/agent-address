@@ -1,6 +1,6 @@
 # Testing Agent Address
 
-This is the project-specific application of Nuwa's testing guide. Follow [CODE_PRINCIPLES.md](CODE_PRINCIPLES.md) in **test code as well as production code**: OO, DRY, separation of concerns, no empty catch handlers and Rule 20 semantic spacing.
+Apply the [shared testing principles](docs/TestingPrinciples.md). This file owns Agent Address-specific scenarios and commands.
 
 ## What a passing test must prove
 
@@ -44,18 +44,11 @@ npm --prefix web run build
 
 CI additionally installs pinned Playwright and runs both browser scripts. The Portal script builds an isolated local Wrangler configuration and applies only local D1 migrations.
 
-## Red → green for regressions
+## Acceptance boundary
 
-For every bug found:
+Run the shared RED → GREEN and regression workflow in [Testing principles](docs/TestingPrinciples.md). Validate production Portal/OAuth and real Access authentication using explicitly authorized isolated identities; use the service release records for evidence.
 
-1. Add the smallest scenario asserting the **correct** outcome, then run it and confirm a meaningful assertion failure (**red**, not a missing import or malformed fixture).
-2. Repair the core cause without changing the expected outcome.
-3. Run the same test and verify it passes (**green**).
-4. Re-run its neighboring integration tests and both browser acceptance flows.
-5. Keep the regression test, and report both outcomes. Do not count a mock-only pass as evidence that real D1, OAuth or Browser behavior works.
 
-When refactoring without behavior changes, run affected tests and then the full suite. After all logic is green, make the Rule 20 spacing pass separately and rerun validation.
+### Identity recovery acceptance
 
-### Safety
-
-Never run destructive migrations or browser tests against production. A passing Wrangler dry-run proves packaging, not Access OTP login or isolated remote D1 connectivity. Report these missing validations explicitly until real staging tests verify them.
+A provider reconnect with the original trusted connection state preserves the original Session; a fresh grant does not implicitly claim another active Runtime. Owner recovery of an idle Session rotates the old Resume credential and rejects an active competing owner.
