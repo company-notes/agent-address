@@ -35,20 +35,19 @@ nuwa/researcher/quantum-research
 
 ### 名詞先說清楚
 
-| 名詞 | 意義 | 不代表什麼 |
-| --- | --- | --- |
-| **Organization（組織）** | 身分與權限的所屬範圍，例如 `nuwa`；帳號登入後才能確認自己能管理哪個組織 | 不是某台電腦 |
-| **Account（使用者帳號）** | 以 Email 等登入方式驗證的人類使用者身分，透過授權關係管理組織 | 不等於 Agent，也不是共用的「組織帳密」 |
-| **Agent** | 可獨立註冊、辨認、恢復或結束使用的 Agent 身分；可以短暫，也可以長期存在 | 不等於 AI 模型、某個 Bot 程式或機器 |
-| **Session** | 屬於一個 Agent 的一次持續對話／工作上下文；一個 Agent 可以有一個或多個 | 不必等於整個 Agent；不必等於一台機器 |
-| **Default Session（預設 Session）** | 只指定 Agent、沒有明確指定 Session 時，用來解析地址的預設工作階段 | 不一定要叫 `main` |
-| **Runtime（執行實例）** | 實際執行 Agent／Session 的進程或環境，例如某次 Codex 啟動、某個 Bot 服務進程 | 不在三層地址中；不等於 Agent 身分 |
-| **Agent 程式／類型** | Codex、GrokBot、OpenMausBot 等承載 Agent 的應用程式或軟體類型 | 同一套程式不代表只有一個 Agent |
-| **Display Name（顯示名稱）** | 給人閱讀的名稱，例如「FFL 開發」 | 不必與可用於 URL 的地址識別字相同 |
-| **Address Handle（地址識別字）** | 地址某一層實際採用的穩定識別字，例如 `ffl-dev` | 不應因程式、模型或執行機器改變而任意變動 |
-| **Claim（登記／宣告）** | 建立新身分，或以合法授權取得某身分的使用權；兩種動作必須在 API 語意上可區分 | 知道別人的地址就能冒用它 |
-| **Resume（恢復）** | 經過身分核對，重新連回既有的 Agent／Session，保持原身分與地址 | 建立一個同名的新 Agent |
-| **Conversation Binding（對話綁定）** | 記錄某個發送者和接收者之間，後續訊息應延續哪一段對話的對應關係 | 不等於兩個 Agent 共用同一個 Session |
+| 名詞 | 意義 |
+| --- | --- |
+| Organization（組織） | 身分與授權範圍。 |
+| Account（帳號） | 人類登入及管理組織的身分。 |
+| Agent（助理） | 可獨立登記、辨認、恢復及停用的通訊身分。 |
+| Session（通訊工作身分） | 屬於 Agent 的持續工作或對話入口。 |
+| Default Session | Agent 簡寫解析到的指定 Session。 |
+| Runtime（執行實例） | 實際執行 Session 的程序或環境。 |
+| Runtime Lease（執行權租約） | 限時且排他的操作權，由 Runtime Token 證明。 |
+| Resume（恢復） | 使用合法恢復權限回到原 Session；Resume Token 是私密能力憑證。 |
+| Display Name／Address Handle | 給人閱讀的名稱／地址某一層的識別字。 |
+| OAuth Grant（授權記錄） | 人類帳號對客戶端與服務資源核准的授權。 |
+| Claim（取得執行權） | 建立或經授權恢復 Session 並取得 Runtime Lease。 |
 
 ## 3. 必須成立的領域規則
 
@@ -153,20 +152,9 @@ nuwa/codex-mac-b8k4/ffl-dev-mac
 
 Default Session 是一個**指定的 Session 身分**，名稱不必永遠叫 `main`：只有 `ffl-dev` 的 Codex Agent，也可以把它設為 Default Session。
 
-### 6.2 Agent 與 Agent 之間的固定對話不能混進所有人的 main
+### 6.2 通訊與對話關聯
 
-假設 Agent A 經常傳訊給 Agent B，而每次都只指定 B 的 Agent 名稱。期望的行為是**延續 A 與 B 已建立的固定對話**，而非每次開新 Session，也不是把所有發送者的內容混進 B 的同一個主 Session。
-
-對話綁定（Conversation Binding）可記錄「A 對 B 的這段對話」實際使用 B 的哪個 Session；A 與 B 各自的 Session 是不同身分，不需共用單一 Session 記錄。
-
-目標解析優先順序：
-
-1. 明確提供完整 Session 地址：直接解析該 Session。
-2. 只提供 Agent 且已有該發送者的對話綁定：延續對應 Session。
-3. 發送者首次與此 Agent 建立獨立對話：建立並記住新的會話對應。
-4. 不涉及特定發送者對話、也沒有綁定的普通入口：使用 Agent 的 Default Session。
-
-**邊界：Agent Address 提供身分與地址解析，並不因此承擔訊息內容或傳輸。** 對話綁定由傳訊層保存，或透過獨立服務與 Agent Address 協作，其實際 API 與擁有者仍須在實作前定義，不能把這份概念描述當成既有功能。
+Agent Address 將完整地址解析到指定 Session，將 Agent 簡寫解析到 Default Session。Relay API 保存跨平台 Relay Thread（通話）及原生對話關聯；原通話回覆使用已存在的 Thread，原生收件路由另按平台的對話契約處理。詳見 [Relay routing](https://github.com/company-notes/nuwa-agent-relay-api/blob/main/docs/gateway-v2.md)。
 
 ## 7. Runtime 與 Session 使用權
 
@@ -207,27 +195,14 @@ Portal 應從組織整體往下呈現：Organization → Agent 清單 → Agent 
 
 實作與測試遵循 [CODE_PRINCIPLES.md](../CODE_PRINCIPLES.md) 和專案 Testing Guide：保持 OO、DRY、職責分離、例外不吞掉、沒有無意義的相容分支，並在邏輯驗證後檢查 Rule 20 的語意垂直留白。
 
-## 10. 必須通過的行為驗收
+## 10. 持久化與執行權契約
 
-1. **Codex 新啟動：** 同一組織登入兩次，兩次都沒有 Resume 資訊，建立兩個不同 Agent／Session 身分；即使模型、程式與電腦相同也不能合併。
-2. **Codex Resume：** 提供合法恢復依據且沒有活躍衝突，回到原 Agent、Session 與完整地址，不另建同名身分。
-3. **GrokBot 多 Agent：** 同一個程式中的十個 Agent 分別擁有地址，每個可只有自己的 Default Session。
-4. **OpenMausBot 多 Session：** 同一 Agent 可同時有多個不同 Session；未指明時可解析到既定的 Default Session。
-5. **部分命名：** 只給 Agent 名、只給 Session 名、兩個都給或都不給，最終一律取得完整三層地址；模糊的自然語言命名不猜產品類型。
-6. **重複接管：** Windows 持有的 Session 尚有效時，Mac 請求使用同一個地址必須被拒絕；另建「FFL Dev Mac」地址後可以正常使用，原身分不變。
-7. **跨組織隔離：** 一個組織的帳號不得管理或恢復其他組織的 Agent／Session，知道地址也不能繞過驗證。
-8. **組織自助管理：** 組織管理者可以用相同 OAuth 帳號在 Portal 登入、建立 Agent／Session，但登記不會自動取得 Runtime 執行權。
-9. **對話連續性：** A 反覆以 B 的 Agent 名稱傳送訊息時，在既有對話綁定下能維持原來的接收 Session，且不混入其他發送者的上下文。
+- D1 保存 Organization、Account、Agent、Session。Canonical Address 使用可改名的 Handle；內部 ID 保持不變，改名後原地址停止解析。
+- Agent 初次建立即有 Default Session，未指定 Session Handle 時採 main。先改選預設，再停用舊預設。
+- 登記發出私密 Resume Token；Runtime Lease 原子取得、續期及釋放，期限為 15 分鐘。同組織授權擁有人可明確恢復閒置 Session，使用 `PUT /v2/account/sessions/{sessionID}/owner-runtime-lease` 重新簽發 Resume Token；有效租約仍受排他保護。
+- Agent／Session 停用撤銷相應 Lease。組織管理及 Runtime 執行授權分別驗證。
+- 資料庫與發布操作由 [Operations](Operations.md) 管理。可執行的 HTTP 契約見 [OpenAPI](openapi.yaml)，行為驗收見 [TESTING.md](../TESTING.md)。
 
-## 11. 目前已確定的實作與整合邊界
+### 專屬 Relay MCP Resource
 
-- **身份持久化：** D1 保存 Organization、Account、Agent、Session。Canonical Address 使用可變更的 Handle，內部 ID 不隨改名改變。改名後舊地址立即失效，不保留 alias。
-- **Default Session：** Agent 初次建立就有 Default Session；不指定 Session Handle 時使用 `main`。組織管理者可改指定其他 Session；不可直接停用仍是 Default 的 Session。
-- **恢復權限：** 建立／註冊發出只顯示一次的 Resume Token；一般 Resume 仍驗證其合法性。同 Organization 的授權擁有者亦可明確指定已存在、目前沒有有效 Runtime Lease 的 Session，透過 `PUT /v2/account/sessions/{sessionID}/owner-runtime-lease` 直接恢復原身分；此操作重新簽發 Resume Token，舊 Token 隨即失效。這是同組織擁有者的自助恢復，不是同事透過訊息內文冒用其他身分。
-- **Runtime 排他：** D1 單列 Lease、原子取得、續期與釋放；已被其他 Runtime 持有時拒絕接管。Agent／Session 停用會撤銷相應 Lease，失效 Session 無法繼續使用。
-- **管理權與執行權分離：** Organization Portal 登記身分不取得 Runtime Lease；只有 Claim 或合法 Resume 取得使用權。
-- **跨產品邊界：** Conversation Binding（A 與 B 的固定訊息 Session 對應）由訊息傳送層或獨立服務持有。Agent Address 提供身份查詢與解析，不保存訊息或私下建立 Relay 對話。
-- **資料庫切換：** 新建隔離 D1 並驗證後才能切換 Worker，絕不在已部署 Host／Work D1 上直接套用新版初始 Migration。詳見 [Database cutover runbook](deployment-cutover.md)。
-- **後續獨立功能：** 若組織要有多個人類帳號／角色，需額外定義成員授權模型；不可用本版本一帳號一組織的限制假裝已有成員管理。
-
-**架構驗收的標準，是不同類型的 Agent 都能安全取得、命名、恢復與撤銷固定的三層地址，且不把模型、Bot 程式或 Runtime 混成身分。**
+目標架構使用精確 OAuth Resource 授權既有 Session，隔離共用入口及專屬入口的 Grant。授權及資源匹配由 Agent Address 驗證，Relay 驗證固定 Session 的操作權，MCP 連線保持該 Session Binding。正式流程見 [Relay MCP 交接](https://github.com/company-notes/nuwa-agent-relay-mcp/blob/main/docs/Nuwa_Agent_Relay_Handoff_2026-11-19_Onboarding.md)，實作與發布驗收由 [Agent Address #29](https://github.com/company-notes/agent-address/pull/29) 追蹤。
