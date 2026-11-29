@@ -47,3 +47,8 @@ CI additionally installs pinned Playwright and runs both browser scripts. The Po
 ## Acceptance boundary
 
 Run the shared RED → GREEN and regression workflow in [Testing principles](docs/TestingPrinciples.md). Validate production Portal/OAuth and real Access authentication using explicitly authorized isolated identities; use the service release records for evidence.
+
+
+### Identity recovery acceptance
+
+A provider reconnect with the original trusted connection state preserves the original Session; a fresh grant does not implicitly claim another active Runtime. Owner recovery of an idle Session rotates the old Resume credential and rejects an active competing owner.
