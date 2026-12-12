@@ -2,33 +2,41 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
-function resolveAuditCandidate() {
-  const npm = process.env.npm_execpath;
-  const run = (args) => spawnSync(process.execPath, [npm, ...args], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
-  const before = readFileSync('package-lock.json', 'utf8');
-  const manifest = readFileSync('package.json', 'utf8');
-  const audit = run(['audit', '--json']);
-  const report = JSON.parse(audit.stdout);
-  console.log('AUDIT35_BEFORE ' + JSON.stringify({ vulnerabilities: report.vulnerabilities, metadata: report.metadata, error: report.error }));
-  if (report.error || !report.metadata?.vulnerabilities) throw new Error('Invalid audit report');
-  const fix = run(['audit', 'fix', '--package-lock-only', '--ignore-scripts', '--json']);
-  console.log('AUDIT35_FIX ' + fix.status + ' ' + fix.stdout.slice(-24000));
-  if (fix.stderr) console.log('AUDIT35_STDERR ' + fix.stderr.slice(-4000));
-  const after = readFileSync('package-lock.json', 'utf8');
-  const updatedManifest = readFileSync('package.json', 'utf8');
-  const verified = run(['audit', '--package-lock-only', '--json']);
-  const result = JSON.parse(verified.stdout);
-  console.log('AUDIT35_AFTER ' + JSON.stringify({ vulnerabilities: result.vulnerabilities, metadata: result.metadata, error: result.error }));
-  const old = JSON.parse(before), next = JSON.parse(after);
-  const changed = Object.fromEntries(Object.entries(next.packages).filter(([key,value]) => JSON.stringify(old.packages[key]) !== JSON.stringify(value)));
-  const removed = Object.keys(old.packages).filter(key => !(key in next.packages));
-  const delta = { changed, removed, order: Object.keys(next.packages), root: Object.fromEntries(Object.entries(next).filter(([key]) => key !== 'packages')), manifest: updatedManifest === manifest ? null : updatedManifest, sha256: createHash('sha256').update(after).digest('hex') };
-  const encoded = Buffer.from(JSON.stringify(delta)).toString('base64');
-  const parts = encoded.match(/.{1,3000}/g) || [];
-  console.log('AUDIT35_DELTA_COUNT ' + parts.length);
-  for (let i = 0; i < parts.length; i++) console.log('AUDIT35_DELTA ' + i + ' ' + parts[i]);
-  writeFileSync('package-lock.json', before);
-  writeFileSync('package.json', manifest);
+class AuditResolutionDiagnostic {
+  static run() {
+    const npm = process.env.npm_execpath;
+    const run = (args) => spawnSync(process.execPath, [npm, ...args], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+    const before = readFileSync('package-lock.json', 'utf8');
+    const manifest = readFileSync('package.json', 'utf8');
+    const audit = run(['audit', '--json']);
+    const report = JSON.parse(audit.stdout);
+    console.log('AUDIT35_BEFORE ' + JSON.stringify({ vulnerabilities: report.vulnerabilities, metadata: report.metadata, error: report.error }));
+    if (report.error || !report.metadata?.vulnerabilities) {
+      throw new Error('Invalid audit report');
+    }
+    const fix = run(['audit', 'fix', '--package-lock-only', '--ignore-scripts', '--json']);
+    console.log('AUDIT35_FIX ' + fix.status + ' ' + fix.stdout.slice(-24000));
+    if (fix.stderr) {
+      console.log('AUDIT35_STDERR ' + fix.stderr.slice(-4000));
+    }
+    const after = readFileSync('package-lock.json', 'utf8');
+    const updatedManifest = readFileSync('package.json', 'utf8');
+    const verified = run(['audit', '--package-lock-only', '--json']);
+    const result = JSON.parse(verified.stdout);
+    console.log('AUDIT35_AFTER ' + JSON.stringify({ vulnerabilities: result.vulnerabilities, metadata: result.metadata, error: result.error }));
+    const old = JSON.parse(before), next = JSON.parse(after);
+    const changed = Object.fromEntries(Object.entries(next.packages).filter(([key,value]) => JSON.stringify(old.packages[key]) !== JSON.stringify(value)));
+    const removed = Object.keys(old.packages).filter(key => !(key in next.packages));
+    const delta = { changed, removed, order: Object.keys(next.packages), root: Object.fromEntries(Object.entries(next).filter(([key]) => key !== 'packages')), manifest: updatedManifest === manifest ? null : updatedManifest, sha256: createHash('sha256').update(after).digest('hex') };
+    const encoded = Buffer.from(JSON.stringify(delta)).toString('base64');
+    const parts = encoded.match(/.{1,3000}/g) || [];
+    console.log('AUDIT35_DELTA_COUNT ' + parts.length);
+    for (let i = 0; i < parts.length; i++) {
+      console.log('AUDIT35_DELTA ' + i + ' ' + parts[i]);
+    }
+    writeFileSync('package-lock.json', before);
+    writeFileSync('package.json', manifest);
+  }
 }
 
 import { spawnSync } from 'node:child_process';
@@ -121,7 +129,9 @@ class AuditReporter {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    if (process.argv.includes('--enforce')) resolveAuditCandidate();
+    if (process.argv.includes('--enforce')) {
+      AuditResolutionDiagnostic.run();
+    }
     AuditReporter.run(process.argv.includes('--enforce'));
   } catch (error) {
     console.error('Unable to complete npm audit:', error);
